@@ -471,7 +471,7 @@
         claude: [""],
         openai: [""],
         mistral: [""],
-        deepseek: [""]
+        deepseek: [""],
         openrouter: [""],
       },
       currentKeyIndex: {
@@ -480,7 +480,7 @@
         claude: 0,
         openai: 0,
         mistral: 0,
-        deepseek: 0
+        deepseek: 0,
         openrouter: 0,
       },
       maxRetries: 5,
