@@ -472,7 +472,7 @@
           }
         }
       },
-      currentProvider: "gemini",
+      currentProvider: "openrouter",
       apiKey: {
         gemini: [""],
         perplexity: [""],
