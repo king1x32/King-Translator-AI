@@ -1986,7 +1986,7 @@
       claude: [""],
       openai: [""],
       mistral: [""],
-      deepseek: [""]
+      deepseek: [""],
       openrouter: [""],
     },
     currentKeyIndex: {
