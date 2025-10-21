@@ -2411,6 +2411,7 @@
         ['perplexity', 'Perplexity'],
         ['claude', 'Claude'],
         ['openai', 'OpenAI'],
+        ['openrouter', 'OpenRouter'],
         ['mistral', 'Mistral'],
         ['deepseek', 'Deepseek'],
         ['ollama', 'Ollama']
@@ -2540,6 +2541,7 @@
     }
     capitalize(str) {
       if (str === "openai") return "OpenAI";
+      if (str === "openrouter") return "OpenRouter";
       return str.charAt(0).toUpperCase() + str.slice(1);
     }
     chunk(arr, size) {
