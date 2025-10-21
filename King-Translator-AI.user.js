@@ -4682,14 +4682,20 @@ ${this.createProviderRadios(settings)}
     }
     async makeApiRequest(key, content, useCase = 'normal') {
       const apiConfig = this.getAPIConfig(key, content, useCase);
+      const isMediaContent = Array.isArray(content) && content.some(item => 
+        item.inlineData || item.inline_data || item.fileData
+      );
+      const timeout = (useCase === 'ocr' || useCase === 'media' || isMediaContent) ? 60000 : 30000;
       return new Promise((resolve, reject) => {
-        GM_xmlhttpRequest({
+        const requestControl = GM_xmlhttpRequest({
           method: "POST",
           url: apiConfig.url,
           headers: apiConfig.headers,
           data: JSON.stringify(apiConfig.body),
           responseType: "json",
+          timeout: timeout,
           onload: (response) => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             if (response.status >= 200 && response.status < 300) {
               try {
                 const result = apiConfig.responseParser(response.response);
@@ -4701,19 +4707,37 @@ ${this.createProviderRadios(settings)}
                 });
               }
             } else {
-              reject({
+              const errorObj = {
                 status: response.status,
                 message: response.response?.error?.message || this._("notifications.unknown_api_error")
-              });
+              };
+              if (response.status === 429 && response.responseHeaders) {
+                const retryAfter = response.responseHeaders.match(/retry-after:\s*(\d+)/i);
+                if (retryAfter) {
+                  errorObj.retryAfter = parseInt(retryAfter[1]);
+                }
+              }
+              reject(errorObj);
             }
           },
           onerror: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             reject({
               status: 0,
               message: this._("notifications.network_error")
             });
+          },
+          ontimeout: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
+            reject({
+              status: 'timeout',
+              message: this._("notifications.request_timeout") || "Request timed out. Please try again."
+            });
           }
         });
+        if (requestControl && requestControl.abort) {
+          this.activeRequests.push(requestControl.abort);
+        }
       });
     }
     getAPIConfig(key, content, useCase = 'normal') {
