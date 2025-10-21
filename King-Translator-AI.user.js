@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          King Translator AI
 // @namespace     https://kingsmanvn.pages.dev
-// @version       5.4
+// @version       5.5
 // @author        King1x32
 // @icon          https://raw.githubusercontent.com/king1x32/King-Translator-AI/refs/heads/main/icon/kings.jpg
 // @license       GPL3
@@ -355,6 +355,70 @@
             throw new Error((this._("notifications.failed_read_api")));
           }
         },
+        openrouter: {
+          baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+          models: {
+
+            fast: [
+              "x-ai/grok-4-fast",
+              "google/gemini-2.5-flash-lite",
+              "google/gemini-2.0-flash",
+              "google/gemini-flash-1.5",
+              "meta-llama/llama-3.1-8b-instruct",
+              "anthropic/claude-3-haiku"
+            ],
+
+
+
+
+            balance: [
+              "anthropic/claude-3.5-sonnet",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5"
+            ],
+            pro: [
+              "anthropic/claude-3.5-sonnet-20241022",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5-exp"
+            ]
+          },
+          headers: (apiKey) => ({
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/Kyvok/King-Translator-AI",
+            "X-Title": "King Translator AI"
+          }),
+          createRequestBody: (content, model = "x-ai/grok-4-fast", tem = 1, topp = 0.95) => ({
+            model: model,
+            messages: [{
+              role: "user",
+              content: Array.isArray(content) ? content : content
+            }],
+            temperature: tem,
+            top_p: topp
+          }),
+          createBinaryParts: (prompt, mimeType, base64Data) => [
+            {
+              type: "text",
+              text: prompt
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${base64Data}`
+              }
+            }
+          ],
+          responseParser: (response) => {
+            if (typeof response === "string") {
+              return response;
+            }
+            if (response?.choices?.[0]?.message?.content) {
+              return response.choices[0].message.content;
+            }
+            throw new Error("Invalid response format from OpenRouter API");
+          }
+        },
         ollama: {
           models: {},
           headers: {
@@ -415,7 +479,8 @@
         claude: [""],
         openai: [""],
         mistral: [""],
-        deepseek: [""]
+        deepseek: [""],
+        openrouter: [""],
       },
       currentKeyIndex: {
         gemini: 0,
@@ -423,7 +488,8 @@
         claude: 0,
         openai: 0,
         mistral: 0,
-        deepseek: 0
+        deepseek: 0,
+        openrouter: 0,
       },
       maxRetries: 5,
       retryDelay: 1000
@@ -1928,7 +1994,8 @@
       claude: [""],
       openai: [""],
       mistral: [""],
-      deepseek: [""]
+      deepseek: [""],
+      openrouter: [""],
     },
     currentKeyIndex: {
       gemini: 0,
@@ -1936,6 +2003,7 @@
       claude: 0,
       openai: 0,
       mistral: 0,
+      openrouter: 0,
       deepseek: 0
     },
     geminiOptions: {
@@ -1976,6 +2044,13 @@
     deepseekOptions: {
       modelType: "fast", // 'fast', 'custom'
       fastModel: "deepseek-chat",
+      customModel: ""
+    },
+    openrouterOptions: {
+      modelType: "fast", // 'fast', 'balance', 'pro', 'custom'
+      fastModel: "x-ai/grok-4-fast",
+      balanceModel: "anthropic/claude-3.5-sonnet",
+      proModel: "anthropic/claude-3.5-sonnet-20241022",
       customModel: ""
     },
     ollamaOptions: {
@@ -2161,7 +2236,7 @@
       this.adjustUIForMobile();
     }
     reduceDOMOperations() {
-      const observer = new MutationObserver((mutations) => {
+      this._domReducerObserver = new MutationObserver((mutations) => {
         requestAnimationFrame(() => {
           mutations.forEach((mutation) => {
             if (mutation.type === "childList") {
@@ -2170,36 +2245,42 @@
           });
         });
       });
-      observer.observe(document.body, {
+      this._domReducerObserver.observe(document.body, {
         childList: true,
         subtree: true
       });
     }
     optimizeTouchHandling() {
-      let touchStartY = 0;
-      let touchStartX = 0;
-      document.addEventListener(
-        "touchstart",
-        (e) => {
-          touchStartY = e.touches[0].clientY;
-          touchStartX = e.touches[0].clientX;
-        },
-        { passive: true }
-      );
-      document.addEventListener(
-        "touchmove",
-        (e) => {
-          const touchY = e.touches[0].clientY;
-          const touchX = e.touches[0].clientX;
-          if (
-            Math.abs(touchY - touchStartY) > 10 ||
-            Math.abs(touchX - touchStartX) > 10
-          ) {
-            this.ui.removeTranslateButton();
-          }
-        },
-        { passive: true }
-      );
+      this._touchStartHandler = (e) => {
+        this._touchStartY = e.touches[0].clientY;
+        this._touchStartX = e.touches[0].clientX;
+      };
+      this._touchMoveHandler = (e) => {
+        const touchY = e.touches[0].clientY;
+        const touchX = e.touches[0].clientX;
+        if (
+          Math.abs(touchY - (this._touchStartY || 0)) > 10 ||
+          Math.abs(touchX - (this._touchStartX || 0)) > 10
+        ) {
+          this.ui.removeTranslateButton();
+        }
+      };
+      document.addEventListener("touchstart", this._touchStartHandler, { passive: true });
+      document.addEventListener("touchmove", this._touchMoveHandler, { passive: true });
+    }
+    cleanup() {
+      if (this._touchStartHandler) {
+        document.removeEventListener("touchstart", this._touchStartHandler, { passive: true });
+        this._touchStartHandler = null;
+      }
+      if (this._touchMoveHandler) {
+        document.removeEventListener("touchmove", this._touchMoveHandler, { passive: true });
+        this._touchMoveHandler = null;
+      }
+      if (this._domReducerObserver) {
+        this._domReducerObserver.disconnect();
+        this._domReducerObserver = null;
+      }
     }
     adjustUIForMobile() {
       const style = document.createElement("style");
@@ -2338,6 +2419,7 @@
         ['openai', 'OpenAI'],
         ['mistral', 'Mistral'],
         ['deepseek', 'Deepseek'],
+        ['openrouter', 'OpenRouter'],
         ['ollama', 'Ollama']
       ];
       return `
@@ -2477,12 +2559,12 @@
 ${this.createProviderRadios(settings)}
 <div style="margin-bottom: 15px;">
   <h3>API MODEL</h3>
-  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama']
+  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama']
           .map(p => this.createModelSection(p, settings)).join('')}
 </div>
 <div style="margin-bottom: 15px;">
   <h3>API KEYS</h3>
-  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek']
+  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter']
           .map(p => this.createApiKeySection(p, settings)).join('')}
 </div>
 `;
@@ -2900,11 +2982,11 @@ ${this.createProviderRadios(settings)}
         ${this.createProviderRadios(this.settings)}
         <h3>API MODEL</h3>
         <div class="api-model-settings">
-          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama'].map(p => this.createModelSection(p, this.settings)).join('')}
+          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama'].map(p => this.createModelSection(p, this.settings)).join('')}
         </div>
         <h3>API KEYS</h3>
         <div class="api-keys-settings">
-          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].map(p => this.createApiKeySection(p, this.settings)).join('')}
+          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].map(p => this.createApiKeySection(p, this.settings)).join('')}
         </div>
       `;
       container.querySelector('#section-input .section-content-wrapper').innerHTML = `
@@ -3437,7 +3519,7 @@ ${this.createProviderRadios(settings)}
       if (sidebarLinks.length > 0) {
         sidebarLinks[0].click();
       }
-      const providers = ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama'];
+      const providers = ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama'];
       container.querySelectorAll('input[name="apiProvider"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           const provider = e.target.value;
@@ -3464,7 +3546,7 @@ ${this.createProviderRadios(settings)}
           });
         }
       });
-      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].forEach(provider => {
+      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].forEach(provider => {
         const addButton = container.querySelector(`#add-${provider}-key`);
         if (!addButton) return;
         const keyContainer = container.querySelector(`#${provider}Keys .api-keys-container`);
@@ -3718,6 +3800,10 @@ ${this.createProviderRadios(settings)}
           ...DEFAULT_SETTINGS.deepseekOptions,
           ...(savedSettings?.deepseekOptions || {})
         },
+        openrouterOptions: {
+          ...DEFAULT_SETTINGS.openrouterOptions,
+          ...(savedSettings?.openrouterOptions || {})
+        },
         ollamaOptions: {
           ...DEFAULT_SETTINGS.ollamaOptions,
           ...(savedSettings?.ollamaOptions || {})
@@ -3746,6 +3832,10 @@ ${this.createProviderRadios(settings)}
           deepseek: [
             ...(savedSettings?.apiKey?.deepseek ||
               DEFAULT_SETTINGS.apiKey.deepseek)
+          ],
+          openrouter: [
+            ...(savedSettings?.apiKey?.openrouter ||
+              DEFAULT_SETTINGS.apiKey.openrouter)
           ]
         },
         currentKeyIndex: {
@@ -3903,7 +3993,8 @@ ${this.createProviderRadios(settings)}
           claude: 0,
           openai: 0,
           mistral: 0,
-          deepseek: 0
+          deepseek: 0,
+          openrouter: 0,
         },
         geminiOptions: {
           modelType: settingsUI.querySelector('#geminiModelType')?.value,
@@ -3943,7 +4034,14 @@ ${this.createProviderRadios(settings)}
         deepseekOptions: {
           modelType: settingsUI.querySelector('#deepseekModelType')?.value,
           fastModel: settingsUI.querySelector('#deepseek-fast-model')?.value,
-          customModel: settingsUI.querySelector('#deepseek-custom-model')?.value
+          customModel: settingsUI.querySelector("#deepseek-custom-model")?.value
+        },
+        openrouterOptions: {
+          modelType: settingsUI.querySelector('#openrouterModelType')?.value,
+          fastModel: settingsUI.querySelector('#openrouter-fast-model')?.value,
+          balanceModel: settingsUI.querySelector('#openrouter-balance-model')?.value,
+          proModel: settingsUI.querySelector('#openrouter-pro-model')?.value,
+          customModel: settingsUI.querySelector('#openrouter-custom-model')?.value
         },
         ollamaOptions: {
           endpoint: settingsUI.querySelector('#ollama-endpoint')?.value.trim(),
@@ -4443,6 +4541,9 @@ ${this.createProviderRadios(settings)}
       this._ = _;
       this.keyManager = new APIKeyManager(getSettings(), _);
       this.currentProvider = getSettings().apiProvider;
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+      this.requestQueue = [];
     }
     async request(prompt, useCase = 'normal', apiKey = null) {
       const provider = this.config.providers[this.currentProvider];
@@ -4451,7 +4552,7 @@ ${this.createProviderRadios(settings)}
       }
       try {
         if (this.currentProvider === "ollama") {
-          return await this.makeApiRequest(null, prompt, useCase);
+          return await this.makeApiRequestWithRetry(null, prompt, useCase);
         }
         const settings = this.getSettings();
         let keysToTry = [];
@@ -4467,7 +4568,7 @@ ${this.createProviderRadios(settings)}
         for (let i = 0; i < keysToTry.length; i++) {
           const currentKey = keysToTry[i];
           try {
-            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequest(currentKey, prompt, useCase));
+            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequestWithRetry(currentKey, prompt, useCase));
             if (result) {
               this.keyManager.updateKeyStats(currentKey, true);
               return result;
@@ -4498,16 +4599,110 @@ ${this.createProviderRadios(settings)}
         throw error;
       }
     }
+    async makeApiRequestWithRetry(key, content, useCase = 'normal') {
+      const maxRetries = { 429: 3, 500: 3, 502: 3, 503: 3, 0: 2, timeout: 1 };
+      const getDelay = (errorStatus, retryCount) => {
+        if (errorStatus === 429) {
+          return Math.pow(2, retryCount) * 1000;
+        } else if ([500, 502, 503].includes(errorStatus)) {
+          return Math.pow(2, retryCount - 1) * 1000;
+        } else if (errorStatus === 0) {
+          return 2000;
+        }
+        return 0;
+      };
+      let retryCount = 0;
+      let lastError = null;
+      while (true) {
+        try {
+          const result = await this.makeApiRequest(key, content, useCase);
+          return result;
+        } catch (error) {
+          lastError = error;
+          const status = error.status;
+          if ([401, 403, 400, 404].includes(status)) {
+            if (status === 401 || status === 403) {
+              error.message = this._("notifications.auth_error_check_key") || "Authentication error. Please check your API key in settings.";
+            }
+            throw error;
+          }
+          const isTimeout = status === 'timeout';
+          const retriesKey = isTimeout ? 'timeout' : status;
+          const maxRetry = maxRetries[retriesKey] || 0;
+          if (retryCount >= maxRetry) {
+            console.error(`Max retries (${maxRetry}) exhausted for error ${status}`);
+            throw lastError;
+          }
+          retryCount++;
+          let delay = getDelay(status, retryCount);
+          if (status === 429 && error.retryAfter) {
+            delay = error.retryAfter * 1000;
+          }
+          const errorType = isTimeout ? 'timeout' : (status === 0 ? 'network' : `${status}`);
+          console.log(`API request failed with ${errorType} error. Retry ${retryCount}/${maxRetry} in ${delay}ms`);
+          if (status === 429) {
+            this.showNotification(`${this._("notifications.rate_limit_retry") || "Rate limit reached, retrying in"} ${delay/1000}s...`, "warning");
+          } else if (status === 0) {
+            this.showNotification(this._("notifications.network_error_retry") || "Network error, retrying...", "warning");
+          }
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    cancelAllRequests() {
+      this.activeRequests.forEach(abortFn => {
+        try {
+          if (typeof abortFn === 'function') abortFn();
+        } catch (e) {
+          console.error('Error cancelling request:', e);
+        }
+      });
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+    }
+    async processRequestQueue() {
+      if (this.requestQueue.length === 0 || this.activeRequestCount >= 5) {
+        return;
+      }
+      const queueItem = this.requestQueue.shift();
+      if (queueItem) {
+        this.activeRequestCount++;
+        try {
+          const result = await queueItem.execute();
+          queueItem.resolve(result);
+        } catch (error) {
+          queueItem.reject(error);
+        } finally {
+          this.activeRequestCount--;
+          this.processRequestQueue();
+        }
+      }
+    }
+    showNotification(message, type = 'info') {
+      if (typeof GM_notification !== 'undefined') {
+        GM_notification({
+          text: message,
+          timeout: 3000
+        });
+      }
+      console.log(`[${type.toUpperCase()}] ${message}`);
+    }
     async makeApiRequest(key, content, useCase = 'normal') {
       const apiConfig = this.getAPIConfig(key, content, useCase);
+      const isMediaContent = Array.isArray(content) && content.some(item => 
+        item.inlineData || item.inline_data || item.fileData
+      );
+      const timeout = (useCase === 'ocr' || useCase === 'media' || isMediaContent) ? 60000 : 30000;
       return new Promise((resolve, reject) => {
-        GM_xmlhttpRequest({
+        const requestControl = GM_xmlhttpRequest({
           method: "POST",
           url: apiConfig.url,
           headers: apiConfig.headers,
           data: JSON.stringify(apiConfig.body),
           responseType: "json",
+          timeout: timeout,
           onload: (response) => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             if (response.status >= 200 && response.status < 300) {
               try {
                 const result = apiConfig.responseParser(response.response);
@@ -4519,19 +4714,37 @@ ${this.createProviderRadios(settings)}
                 });
               }
             } else {
-              reject({
+              const errorObj = {
                 status: response.status,
                 message: response.response?.error?.message || this._("notifications.unknown_api_error")
-              });
+              };
+              if (response.status === 429 && response.responseHeaders) {
+                const retryAfter = response.responseHeaders.match(/retry-after:\s*(\d+)/i);
+                if (retryAfter) {
+                  errorObj.retryAfter = parseInt(retryAfter[1]);
+                }
+              }
+              reject(errorObj);
             }
           },
           onerror: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             reject({
               status: 0,
               message: this._("notifications.network_error")
             });
+          },
+          ontimeout: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
+            reject({
+              status: 'timeout',
+              message: this._("notifications.request_timeout") || "Request timed out. Please try again."
+            });
           }
         });
+        if (requestControl && requestControl.abort) {
+          this.activeRequests.push(requestControl.abort);
+        }
       });
     }
     getAPIConfig(key, content, useCase = 'normal') {
@@ -4552,6 +4765,7 @@ ${this.createProviderRadios(settings)}
         case 'claude':
         case 'openai':
         case 'mistral':
+        case 'openrouter':
         case 'deepseek':
           const model = this.getModel();
           let body = config.createRequestBody(
@@ -6115,12 +6329,12 @@ margin-top: 5px;
             this.subtitleContainer.style.maxWidth = '90%';
           }
         }, 100);
-        const resizeObserver = new ResizeObserver(entries => {
+        this._videoResizeObserver = new ResizeObserver(entries => {
           const width = entries[0].contentRect.width;
           updateStyles(width);
           adjustContainer();
         });
-        resizeObserver.observe(this.currentVideo);
+        this._videoResizeObserver.observe(this.currentVideo);
       }
       this.initialized = true;
     }
@@ -6750,6 +6964,7 @@ ${text}
       this.cleanupVideo();
       if (this.videoTrackingInterval) clearInterval(this.videoTrackingInterval);
       if (this.captionObserver) this.captionObserver.disconnect();
+      if (this._videoResizeObserver) this._videoResizeObserver.disconnect();
       if (this.controlsContainer) this.controlsContainer.remove();
       if (this.subtitleContainer) this.subtitleContainer.remove();
       this.videoWatcherObserver = null;
@@ -14578,6 +14793,22 @@ font-family: inherit;
     if (translator) {
       const settingsUI = translator.userSettings.createSettingsUI();
       translator.uiRoot.getRoot().appendChild(settingsUI);
+    }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (window.translator) {
+      if (window.translator.apiManager) {
+        window.translator.apiManager.cancelAllRequests();
+      }
+      if (window.translator.mobileOptimizer) {
+        window.translator.mobileOptimizer.cleanup();
+      }
+      if (window.translator.videoStreaming) {
+        window.translator.videoStreaming.cleanup();
+      }
+    }
+    if (globalObserver) {
+      globalObserver.disconnect();
     }
   });
   initializeTranslator();
