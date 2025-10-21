@@ -355,6 +355,70 @@
             throw new Error((this._("notifications.failed_read_api")));
           }
         },
+        openrouter: {
+          baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+          models: {
+
+            fast: [
+              "x-ai/grok-4-fast",
+              "google/gemini-2.5-flash-lite",
+              "google/gemini-2.0-flash",
+              "google/gemini-flash-1.5",
+              "meta-llama/llama-3.1-8b-instruct",
+              "anthropic/claude-3-haiku"
+            ],
+
+
+
+
+            balance: [
+              "anthropic/claude-3.5-sonnet",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5"
+            ],
+            pro: [
+              "anthropic/claude-3.5-sonnet-20241022",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5-exp"
+            ]
+          },
+          headers: (apiKey) => ({
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/Kyvok/King-Translator-AI",
+            "X-Title": "King Translator AI"
+          }),
+          createRequestBody: (content, model = "x-ai/grok-4-fast", tem = 1, topp = 0.95) => ({
+            model: model,
+            messages: [{
+              role: "user",
+              content: Array.isArray(content) ? content : content
+            }],
+            temperature: tem,
+            top_p: topp
+          }),
+          createBinaryParts: (prompt, mimeType, base64Data) => [
+            {
+              type: "text",
+              text: prompt
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${base64Data}`
+              }
+            }
+          ],
+          responseParser: (response) => {
+            if (typeof response === "string") {
+              return response;
+            }
+            if (response?.choices?.[0]?.message?.content) {
+              return response.choices[0].message.content;
+            }
+            throw new Error("Invalid response format from OpenRouter API");
+          }
+        },
         ollama: {
           models: {},
           headers: {
@@ -415,7 +479,8 @@
         claude: [""],
         openai: [""],
         mistral: [""],
-        deepseek: [""]
+        deepseek: [""],
+        openrouter: [""],
       },
       currentKeyIndex: {
         gemini: 0,
@@ -423,7 +488,8 @@
         claude: 0,
         openai: 0,
         mistral: 0,
-        deepseek: 0
+        deepseek: 0,
+        openrouter: 0,
       },
       maxRetries: 5,
       retryDelay: 1000
@@ -1928,7 +1994,8 @@
       claude: [""],
       openai: [""],
       mistral: [""],
-      deepseek: [""]
+      deepseek: [""],
+      openrouter: [""],
     },
     currentKeyIndex: {
       gemini: 0,
@@ -1936,6 +2003,7 @@
       claude: 0,
       openai: 0,
       mistral: 0,
+      openrouter: 0,
       deepseek: 0
     },
     geminiOptions: {
@@ -1976,6 +2044,13 @@
     deepseekOptions: {
       modelType: "fast", // 'fast', 'custom'
       fastModel: "deepseek-chat",
+      customModel: ""
+    },
+    openrouterOptions: {
+      modelType: "fast", // 'fast', 'balance', 'pro', 'custom'
+      fastModel: "x-ai/grok-4-fast",
+      balanceModel: "anthropic/claude-3.5-sonnet",
+      proModel: "anthropic/claude-3.5-sonnet-20241022",
       customModel: ""
     },
     ollamaOptions: {
@@ -2477,12 +2552,12 @@
 ${this.createProviderRadios(settings)}
 <div style="margin-bottom: 15px;">
   <h3>API MODEL</h3>
-  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama']
+  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama']
           .map(p => this.createModelSection(p, settings)).join('')}
 </div>
 <div style="margin-bottom: 15px;">
   <h3>API KEYS</h3>
-  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek']
+  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter']
           .map(p => this.createApiKeySection(p, settings)).join('')}
 </div>
 `;
@@ -2900,11 +2975,11 @@ ${this.createProviderRadios(settings)}
         ${this.createProviderRadios(this.settings)}
         <h3>API MODEL</h3>
         <div class="api-model-settings">
-          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama'].map(p => this.createModelSection(p, this.settings)).join('')}
+          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama'].map(p => this.createModelSection(p, this.settings)).join('')}
         </div>
         <h3>API KEYS</h3>
         <div class="api-keys-settings">
-          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].map(p => this.createApiKeySection(p, this.settings)).join('')}
+          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].map(p => this.createApiKeySection(p, this.settings)).join('')}
         </div>
       `;
       container.querySelector('#section-input .section-content-wrapper').innerHTML = `
@@ -3437,7 +3512,7 @@ ${this.createProviderRadios(settings)}
       if (sidebarLinks.length > 0) {
         sidebarLinks[0].click();
       }
-      const providers = ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'ollama'];
+      const providers = ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter', 'ollama'];
       container.querySelectorAll('input[name="apiProvider"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           const provider = e.target.value;
@@ -3464,7 +3539,7 @@ ${this.createProviderRadios(settings)}
           });
         }
       });
-      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].forEach(provider => {
+      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].forEach(provider => {
         const addButton = container.querySelector(`#add-${provider}-key`);
         if (!addButton) return;
         const keyContainer = container.querySelector(`#${provider}Keys .api-keys-container`);
@@ -3718,6 +3793,10 @@ ${this.createProviderRadios(settings)}
           ...DEFAULT_SETTINGS.deepseekOptions,
           ...(savedSettings?.deepseekOptions || {})
         },
+        openrouterOptions: {
+          ...DEFAULT_SETTINGS.openrouterOptions,
+          ...(savedSettings?.openrouterOptions || {})
+        },
         ollamaOptions: {
           ...DEFAULT_SETTINGS.ollamaOptions,
           ...(savedSettings?.ollamaOptions || {})
@@ -3746,6 +3825,10 @@ ${this.createProviderRadios(settings)}
           deepseek: [
             ...(savedSettings?.apiKey?.deepseek ||
               DEFAULT_SETTINGS.apiKey.deepseek)
+          ],
+          openrouter: [
+            ...(savedSettings?.apiKey?.openrouter ||
+              DEFAULT_SETTINGS.apiKey.openrouter)
           ]
         },
         currentKeyIndex: {
@@ -3903,7 +3986,8 @@ ${this.createProviderRadios(settings)}
           claude: 0,
           openai: 0,
           mistral: 0,
-          deepseek: 0
+          deepseek: 0,
+          openrouter: 0,
         },
         geminiOptions: {
           modelType: settingsUI.querySelector('#geminiModelType')?.value,
@@ -3943,7 +4027,14 @@ ${this.createProviderRadios(settings)}
         deepseekOptions: {
           modelType: settingsUI.querySelector('#deepseekModelType')?.value,
           fastModel: settingsUI.querySelector('#deepseek-fast-model')?.value,
-          customModel: settingsUI.querySelector('#deepseek-custom-model')?.value
+          customModel: settingsUI.querySelector("#deepseek-custom-model")?.value
+        },
+        openrouterOptions: {
+          modelType: settingsUI.querySelector('#openrouterModelType')?.value,
+          fastModel: settingsUI.querySelector('#openrouter-fast-model')?.value,
+          balanceModel: settingsUI.querySelector('#openrouter-balance-model')?.value,
+          proModel: settingsUI.querySelector('#openrouter-pro-model')?.value,
+          customModel: settingsUI.querySelector('#openrouter-custom-model')?.value
         },
         ollamaOptions: {
           endpoint: settingsUI.querySelector('#ollama-endpoint')?.value.trim(),
@@ -4552,6 +4643,7 @@ ${this.createProviderRadios(settings)}
         case 'claude':
         case 'openai':
         case 'mistral':
+        case 'openrouter':
         case 'deepseek':
           const model = this.getModel();
           let body = config.createRequestBody(
