@@ -2251,30 +2251,32 @@
       });
     }
     optimizeTouchHandling() {
-      let touchStartY = 0;
-      let touchStartX = 0;
-      document.addEventListener(
-        "touchstart",
-        (e) => {
-          touchStartY = e.touches[0].clientY;
-          touchStartX = e.touches[0].clientX;
-        },
-        { passive: true }
-      );
-      document.addEventListener(
-        "touchmove",
-        (e) => {
-          const touchY = e.touches[0].clientY;
-          const touchX = e.touches[0].clientX;
-          if (
-            Math.abs(touchY - touchStartY) > 10 ||
-            Math.abs(touchX - touchStartX) > 10
-          ) {
-            this.ui.removeTranslateButton();
-          }
-        },
-        { passive: true }
-      );
+      this._touchStartHandler = (e) => {
+        this._touchStartY = e.touches[0].clientY;
+        this._touchStartX = e.touches[0].clientX;
+      };
+      this._touchMoveHandler = (e) => {
+        const touchY = e.touches[0].clientY;
+        const touchX = e.touches[0].clientX;
+        if (
+          Math.abs(touchY - (this._touchStartY || 0)) > 10 ||
+          Math.abs(touchX - (this._touchStartX || 0)) > 10
+        ) {
+          this.ui.removeTranslateButton();
+        }
+      };
+      document.addEventListener("touchstart", this._touchStartHandler, { passive: true });
+      document.addEventListener("touchmove", this._touchMoveHandler, { passive: true });
+    }
+    cleanupTouchHandling() {
+      if (this._touchStartHandler) {
+        document.removeEventListener("touchstart", this._touchStartHandler, { passive: true });
+        this._touchStartHandler = null;
+      }
+      if (this._touchMoveHandler) {
+        document.removeEventListener("touchmove", this._touchMoveHandler, { passive: true });
+        this._touchMoveHandler = null;
+      }
     }
     adjustUIForMobile() {
       const style = document.createElement("style");
