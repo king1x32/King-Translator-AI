@@ -3785,6 +3785,10 @@ ${this.createProviderRadios(settings)}
           ...DEFAULT_SETTINGS.deepseekOptions,
           ...(savedSettings?.deepseekOptions || {})
         },
+        openrouterOptions: {
+          ...DEFAULT_SETTINGS.openrouterOptions,
+          ...(savedSettings?.openrouterOptions || {})
+        },
         ollamaOptions: {
           ...DEFAULT_SETTINGS.ollamaOptions,
           ...(savedSettings?.ollamaOptions || {})
