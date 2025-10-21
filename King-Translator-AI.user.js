@@ -4534,6 +4534,9 @@ ${this.createProviderRadios(settings)}
       this._ = _;
       this.keyManager = new APIKeyManager(getSettings(), _);
       this.currentProvider = getSettings().apiProvider;
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+      this.requestQueue = [];
     }
     async request(prompt, useCase = 'normal', apiKey = null) {
       const provider = this.config.providers[this.currentProvider];
