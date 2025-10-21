@@ -4619,6 +4619,7 @@ ${this.createProviderRadios(settings)}
         case 'claude':
         case 'openai':
         case 'mistral':
+        case 'openrouter':
         case 'deepseek':
           const model = this.getModel();
           let body = config.createRequestBody(
