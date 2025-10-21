@@ -2268,7 +2268,7 @@
       document.addEventListener("touchstart", this._touchStartHandler, { passive: true });
       document.addEventListener("touchmove", this._touchMoveHandler, { passive: true });
     }
-    cleanupTouchHandling() {
+    cleanup() {
       if (this._touchStartHandler) {
         document.removeEventListener("touchstart", this._touchStartHandler, { passive: true });
         this._touchStartHandler = null;
@@ -2276,6 +2276,10 @@
       if (this._touchMoveHandler) {
         document.removeEventListener("touchmove", this._touchMoveHandler, { passive: true });
         this._touchMoveHandler = null;
+      }
+      if (this._domReducerObserver) {
+        this._domReducerObserver.disconnect();
+        this._domReducerObserver = null;
       }
     }
     adjustUIForMobile() {
