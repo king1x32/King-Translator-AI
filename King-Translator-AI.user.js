@@ -3817,6 +3817,10 @@ ${this.createProviderRadios(settings)}
           deepseek: [
             ...(savedSettings?.apiKey?.deepseek ||
               DEFAULT_SETTINGS.apiKey.deepseek)
+          ],
+          openrouter: [
+            ...(savedSettings?.apiKey?.openrouter ||
+              DEFAULT_SETTINGS.apiKey.openrouter)
           ]
         },
         currentKeyIndex: {
