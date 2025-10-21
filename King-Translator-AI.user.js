@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          King Translator AI
 // @namespace     https://kingsmanvn.pages.dev
-// @version       5.4
+// @version       5.5
 // @author        King1x32
 // @icon          https://raw.githubusercontent.com/king1x32/King-Translator-AI/refs/heads/main/icon/kings.jpg
 // @license       GPL3
@@ -2236,7 +2236,7 @@
       this.adjustUIForMobile();
     }
     reduceDOMOperations() {
-      const observer = new MutationObserver((mutations) => {
+      this._domReducerObserver = new MutationObserver((mutations) => {
         requestAnimationFrame(() => {
           mutations.forEach((mutation) => {
             if (mutation.type === "childList") {
@@ -2245,36 +2245,42 @@
           });
         });
       });
-      observer.observe(document.body, {
+      this._domReducerObserver.observe(document.body, {
         childList: true,
         subtree: true
       });
     }
     optimizeTouchHandling() {
-      let touchStartY = 0;
-      let touchStartX = 0;
-      document.addEventListener(
-        "touchstart",
-        (e) => {
-          touchStartY = e.touches[0].clientY;
-          touchStartX = e.touches[0].clientX;
-        },
-        { passive: true }
-      );
-      document.addEventListener(
-        "touchmove",
-        (e) => {
-          const touchY = e.touches[0].clientY;
-          const touchX = e.touches[0].clientX;
-          if (
-            Math.abs(touchY - touchStartY) > 10 ||
-            Math.abs(touchX - touchStartX) > 10
-          ) {
-            this.ui.removeTranslateButton();
-          }
-        },
-        { passive: true }
-      );
+      this._touchStartHandler = (e) => {
+        this._touchStartY = e.touches[0].clientY;
+        this._touchStartX = e.touches[0].clientX;
+      };
+      this._touchMoveHandler = (e) => {
+        const touchY = e.touches[0].clientY;
+        const touchX = e.touches[0].clientX;
+        if (
+          Math.abs(touchY - (this._touchStartY || 0)) > 10 ||
+          Math.abs(touchX - (this._touchStartX || 0)) > 10
+        ) {
+          this.ui.removeTranslateButton();
+        }
+      };
+      document.addEventListener("touchstart", this._touchStartHandler, { passive: true });
+      document.addEventListener("touchmove", this._touchMoveHandler, { passive: true });
+    }
+    cleanup() {
+      if (this._touchStartHandler) {
+        document.removeEventListener("touchstart", this._touchStartHandler, { passive: true });
+        this._touchStartHandler = null;
+      }
+      if (this._touchMoveHandler) {
+        document.removeEventListener("touchmove", this._touchMoveHandler, { passive: true });
+        this._touchMoveHandler = null;
+      }
+      if (this._domReducerObserver) {
+        this._domReducerObserver.disconnect();
+        this._domReducerObserver = null;
+      }
     }
     adjustUIForMobile() {
       const style = document.createElement("style");
@@ -4534,6 +4540,9 @@ ${this.createProviderRadios(settings)}
       this._ = _;
       this.keyManager = new APIKeyManager(getSettings(), _);
       this.currentProvider = getSettings().apiProvider;
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+      this.requestQueue = [];
     }
     async request(prompt, useCase = 'normal', apiKey = null) {
       const provider = this.config.providers[this.currentProvider];
@@ -4542,7 +4551,7 @@ ${this.createProviderRadios(settings)}
       }
       try {
         if (this.currentProvider === "ollama") {
-          return await this.makeApiRequest(null, prompt, useCase);
+          return await this.makeApiRequestWithRetry(null, prompt, useCase);
         }
         const settings = this.getSettings();
         let keysToTry = [];
@@ -4558,7 +4567,7 @@ ${this.createProviderRadios(settings)}
         for (let i = 0; i < keysToTry.length; i++) {
           const currentKey = keysToTry[i];
           try {
-            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequest(currentKey, prompt, useCase));
+            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequestWithRetry(currentKey, prompt, useCase));
             if (result) {
               this.keyManager.updateKeyStats(currentKey, true);
               return result;
@@ -4589,16 +4598,110 @@ ${this.createProviderRadios(settings)}
         throw error;
       }
     }
+    async makeApiRequestWithRetry(key, content, useCase = 'normal') {
+      const maxRetries = { 429: 3, 500: 3, 502: 3, 503: 3, 0: 2, timeout: 1 };
+      const getDelay = (errorStatus, retryCount) => {
+        if (errorStatus === 429) {
+          return Math.pow(2, retryCount) * 1000;
+        } else if ([500, 502, 503].includes(errorStatus)) {
+          return Math.pow(2, retryCount - 1) * 1000;
+        } else if (errorStatus === 0) {
+          return 2000;
+        }
+        return 0;
+      };
+      let retryCount = 0;
+      let lastError = null;
+      while (true) {
+        try {
+          const result = await this.makeApiRequest(key, content, useCase);
+          return result;
+        } catch (error) {
+          lastError = error;
+          const status = error.status;
+          if ([401, 403, 400, 404].includes(status)) {
+            if (status === 401 || status === 403) {
+              error.message = this._("notifications.auth_error_check_key") || "Authentication error. Please check your API key in settings.";
+            }
+            throw error;
+          }
+          const isTimeout = status === 'timeout';
+          const retriesKey = isTimeout ? 'timeout' : status;
+          const maxRetry = maxRetries[retriesKey] || 0;
+          if (retryCount >= maxRetry) {
+            console.error(`Max retries (${maxRetry}) exhausted for error ${status}`);
+            throw lastError;
+          }
+          retryCount++;
+          let delay = getDelay(status, retryCount);
+          if (status === 429 && error.retryAfter) {
+            delay = error.retryAfter * 1000;
+          }
+          const errorType = isTimeout ? 'timeout' : (status === 0 ? 'network' : `${status}`);
+          console.log(`API request failed with ${errorType} error. Retry ${retryCount}/${maxRetry} in ${delay}ms`);
+          if (status === 429) {
+            this.showNotification(`${this._("notifications.rate_limit_retry") || "Rate limit reached, retrying in"} ${delay/1000}s...`, "warning");
+          } else if (status === 0) {
+            this.showNotification(this._("notifications.network_error_retry") || "Network error, retrying...", "warning");
+          }
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    cancelAllRequests() {
+      this.activeRequests.forEach(abortFn => {
+        try {
+          if (typeof abortFn === 'function') abortFn();
+        } catch (e) {
+          console.error('Error cancelling request:', e);
+        }
+      });
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+    }
+    async processRequestQueue() {
+      if (this.requestQueue.length === 0 || this.activeRequestCount >= 5) {
+        return;
+      }
+      const queueItem = this.requestQueue.shift();
+      if (queueItem) {
+        this.activeRequestCount++;
+        try {
+          const result = await queueItem.execute();
+          queueItem.resolve(result);
+        } catch (error) {
+          queueItem.reject(error);
+        } finally {
+          this.activeRequestCount--;
+          this.processRequestQueue();
+        }
+      }
+    }
+    showNotification(message, type = 'info') {
+      if (typeof GM_notification !== 'undefined') {
+        GM_notification({
+          text: message,
+          timeout: 3000
+        });
+      }
+      console.log(`[${type.toUpperCase()}] ${message}`);
+    }
     async makeApiRequest(key, content, useCase = 'normal') {
       const apiConfig = this.getAPIConfig(key, content, useCase);
+      const isMediaContent = Array.isArray(content) && content.some(item => 
+        item.inlineData || item.inline_data || item.fileData
+      );
+      const timeout = (useCase === 'ocr' || useCase === 'media' || isMediaContent) ? 60000 : 30000;
       return new Promise((resolve, reject) => {
-        GM_xmlhttpRequest({
+        const requestControl = GM_xmlhttpRequest({
           method: "POST",
           url: apiConfig.url,
           headers: apiConfig.headers,
           data: JSON.stringify(apiConfig.body),
           responseType: "json",
+          timeout: timeout,
           onload: (response) => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             if (response.status >= 200 && response.status < 300) {
               try {
                 const result = apiConfig.responseParser(response.response);
@@ -4610,19 +4713,37 @@ ${this.createProviderRadios(settings)}
                 });
               }
             } else {
-              reject({
+              const errorObj = {
                 status: response.status,
                 message: response.response?.error?.message || this._("notifications.unknown_api_error")
-              });
+              };
+              if (response.status === 429 && response.responseHeaders) {
+                const retryAfter = response.responseHeaders.match(/retry-after:\s*(\d+)/i);
+                if (retryAfter) {
+                  errorObj.retryAfter = parseInt(retryAfter[1]);
+                }
+              }
+              reject(errorObj);
             }
           },
           onerror: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
             reject({
               status: 0,
               message: this._("notifications.network_error")
             });
+          },
+          ontimeout: () => {
+            this.activeRequests = this.activeRequests.filter(req => req !== requestControl.abort);
+            reject({
+              status: 'timeout',
+              message: this._("notifications.request_timeout") || "Request timed out. Please try again."
+            });
           }
         });
+        if (requestControl && requestControl.abort) {
+          this.activeRequests.push(requestControl.abort);
+        }
       });
     }
     getAPIConfig(key, content, useCase = 'normal') {
@@ -6207,12 +6328,12 @@ margin-top: 5px;
             this.subtitleContainer.style.maxWidth = '90%';
           }
         }, 100);
-        const resizeObserver = new ResizeObserver(entries => {
+        this._videoResizeObserver = new ResizeObserver(entries => {
           const width = entries[0].contentRect.width;
           updateStyles(width);
           adjustContainer();
         });
-        resizeObserver.observe(this.currentVideo);
+        this._videoResizeObserver.observe(this.currentVideo);
       }
       this.initialized = true;
     }
@@ -6842,6 +6963,7 @@ ${text}
       this.cleanupVideo();
       if (this.videoTrackingInterval) clearInterval(this.videoTrackingInterval);
       if (this.captionObserver) this.captionObserver.disconnect();
+      if (this._videoResizeObserver) this._videoResizeObserver.disconnect();
       if (this.controlsContainer) this.controlsContainer.remove();
       if (this.subtitleContainer) this.subtitleContainer.remove();
       this.videoWatcherObserver = null;
@@ -14670,6 +14792,22 @@ font-family: inherit;
     if (translator) {
       const settingsUI = translator.userSettings.createSettingsUI();
       translator.uiRoot.getRoot().appendChild(settingsUI);
+    }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (window.translator) {
+      if (window.translator.apiManager) {
+        window.translator.apiManager.cancelAllRequests();
+      }
+      if (window.translator.mobileOptimizer) {
+        window.translator.mobileOptimizer.cleanup();
+      }
+      if (window.translator.videoStreaming) {
+        window.translator.videoStreaming.cleanup();
+      }
+    }
+    if (globalObserver) {
+      globalObserver.disconnect();
     }
   });
   initializeTranslator();
