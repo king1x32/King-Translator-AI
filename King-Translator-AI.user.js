@@ -388,7 +388,7 @@
             "HTTP-Referer": "https://github.com/Kyvok/King-Translator-AI",
             "X-Title": "King Translator AI"
           }),
-          createRequestBody: (content, model = "google/gemini-flash-1.5", tem = 1, topp = 0.95) => ({
+          createRequestBody: (content, model = "x-ai/grok-4-fast", tem = 1, topp = 0.95) => ({
             model: model,
             messages: [{
               role: "user",
