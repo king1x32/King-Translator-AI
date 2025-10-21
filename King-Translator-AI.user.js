@@ -2236,7 +2236,7 @@
       this.adjustUIForMobile();
     }
     reduceDOMOperations() {
-      const observer = new MutationObserver((mutations) => {
+      this._domReducerObserver = new MutationObserver((mutations) => {
         requestAnimationFrame(() => {
           mutations.forEach((mutation) => {
             if (mutation.type === "childList") {
@@ -2245,7 +2245,7 @@
           });
         });
       });
-      observer.observe(document.body, {
+      this._domReducerObserver.observe(document.body, {
         childList: true,
         subtree: true
       });
