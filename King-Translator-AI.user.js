@@ -388,7 +388,7 @@
             "HTTP-Referer": "https://github.com/Kyvok/King-Translator-AI",
             "X-Title": "King Translator AI"
           }),
-          createRequestBody: (content, model = "x-ai/grok-4-fast", tem = 1, topp = 0.95) => ({
+          createRequestBody: (content, model = "google/gemini-2.5-flash-light", tem = 1, topp = 0.95) => ({
             model: model,
             messages: [{
               role: "user",
@@ -2048,7 +2048,7 @@
     },
     openrouterOptions: {
       modelType: "fast", // 'fast', 'balance', 'pro', 'custom'
-      fastModel: "x-ai/grok-4-fast",
+      fastModel: "google/gemini-2.5-flash-light",
       balanceModel: "anthropic/claude-3.5-sonnet",
       proModel: "anthropic/claude-3.5-sonnet-20241022",
       customModel: ""
