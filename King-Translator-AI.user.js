@@ -355,6 +355,62 @@
             throw new Error((this._("notifications.failed_read_api")));
           }
         },
+        openrouter: {
+          baseUrl: "https://openrouter.ai/api/v1/chat/completions",
+          models: {
+            fast: [
+              "google/gemini-flash-1.5",
+              "meta-llama/llama-3.1-8b-instruct",
+              "anthropic/claude-3-haiku"
+            ],
+            balance: [
+              "anthropic/claude-3.5-sonnet",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5"
+            ],
+            pro: [
+              "anthropic/claude-3.5-sonnet-20241022",
+              "openai/gpt-4o",
+              "google/gemini-pro-1.5-exp"
+            ]
+          },
+          headers: (apiKey) => ({
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/Kyvok/King-Translator-AI",
+            "X-Title": "King Translator AI"
+          }),
+          createRequestBody: (content, model = "google/gemini-flash-1.5", tem = 1, topp = 0.95) => ({
+            model: model,
+            messages: [{
+              role: "user",
+              content: Array.isArray(content) ? content : content
+            }],
+            temperature: tem,
+            top_p: topp
+          }),
+          createBinaryParts: (prompt, mimeType, base64Data) => [
+            {
+              type: "text",
+              text: prompt
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${base64Data}`
+              }
+            }
+          ],
+          responseParser: (response) => {
+            if (typeof response === "string") {
+              return response;
+            }
+            if (response?.choices?.[0]?.message?.content) {
+              return response.choices[0].message.content;
+            }
+            throw new Error("Invalid response format from OpenRouter API");
+          }
+        },
         ollama: {
           models: {},
           headers: {
