@@ -6328,12 +6328,12 @@ margin-top: 5px;
             this.subtitleContainer.style.maxWidth = '90%';
           }
         }, 100);
-        const resizeObserver = new ResizeObserver(entries => {
+        this._videoResizeObserver = new ResizeObserver(entries => {
           const width = entries[0].contentRect.width;
           updateStyles(width);
           adjustContainer();
         });
-        resizeObserver.observe(this.currentVideo);
+        this._videoResizeObserver.observe(this.currentVideo);
       }
       this.initialized = true;
     }
