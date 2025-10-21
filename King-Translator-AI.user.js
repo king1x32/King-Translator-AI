@@ -1987,6 +1987,7 @@
       openai: [""],
       mistral: [""],
       deepseek: [""]
+      openrouter: [""],
     },
     currentKeyIndex: {
       gemini: 0,
