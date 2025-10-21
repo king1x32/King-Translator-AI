@@ -2038,6 +2038,13 @@
       fastModel: "deepseek-chat",
       customModel: ""
     },
+    openrouterOptions: {
+      modelType: "fast", // 'fast', 'balance', 'pro', 'custom'
+      fastModel: "google/gemini-flash-1.5",
+      balanceModel: "anthropic/claude-3.5-sonnet",
+      proModel: "anthropic/claude-3.5-sonnet-20241022",
+      customModel: ""
+    },
     ollamaOptions: {
       endpoint: "http://localhost:11434",
       model: "llama3",
