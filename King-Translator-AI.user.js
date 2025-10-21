@@ -14794,5 +14794,21 @@ font-family: inherit;
       translator.uiRoot.getRoot().appendChild(settingsUI);
     }
   });
+  window.addEventListener('beforeunload', () => {
+    if (window.translator) {
+      if (window.translator.apiManager) {
+        window.translator.apiManager.cancelAllRequests();
+      }
+      if (window.translator.mobileOptimizer) {
+        window.translator.mobileOptimizer.cleanup();
+      }
+      if (window.translator.videoStreaming) {
+        window.translator.videoStreaming.cleanup();
+      }
+    }
+    if (globalObserver) {
+      globalObserver.disconnect();
+    }
+  });
   initializeTranslator();
 })();
