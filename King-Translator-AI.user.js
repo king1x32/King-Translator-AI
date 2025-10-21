@@ -3979,6 +3979,7 @@ ${this.createProviderRadios(settings)}
           openai: 0,
           mistral: 0,
           deepseek: 0
+          openrouter: 0,
         },
         geminiOptions: {
           modelType: settingsUI.querySelector('#geminiModelType')?.value,
@@ -4019,6 +4020,13 @@ ${this.createProviderRadios(settings)}
           modelType: settingsUI.querySelector('#deepseekModelType')?.value,
           fastModel: settingsUI.querySelector('#deepseek-fast-model')?.value,
           customModel: settingsUI.querySelector('#deepseek-custom-model')?.value
+        openrouterOptions: {
+          modelType: settingsUI.querySelector('#openrouterModelType')?.value,
+          fastModel: settingsUI.querySelector('#openrouter-fast-model')?.value,
+          balanceModel: settingsUI.querySelector('#openrouter-balance-model')?.value,
+          proModel: settingsUI.querySelector('#openrouter-pro-model')?.value,
+          customModel: settingsUI.querySelector('#openrouter-custom-model')?.value
+        },
         },
         ollamaOptions: {
           endpoint: settingsUI.querySelector('#ollama-endpoint')?.value.trim(),
