@@ -4,7 +4,7 @@
 
 # King Translator AI - The All-in-One AI Translation Tool 🔥
 
-![Version](https://img.shields.io/badge/version-5.3-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-5.5-blue?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-active-green?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-GPL--3.0-orange?style=for-the-badge)
 [![Discord](https://img.shields.io/discord/1206126615848554526?style=for-the-badge&logo=discord&label=Discord)](https://discord.gg/8DTwr8QpsM)
