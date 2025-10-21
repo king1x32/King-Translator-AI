@@ -4592,6 +4592,94 @@ ${this.createProviderRadios(settings)}
         throw error;
       }
     }
+    async makeApiRequestWithRetry(key, content, useCase = 'normal') {
+      const maxRetries = { 429: 3, 500: 3, 502: 3, 503: 3, 0: 2, timeout: 1 };
+      const getDelay = (errorStatus, retryCount) => {
+        if (errorStatus === 429) {
+          return Math.pow(2, retryCount) * 1000;
+        } else if ([500, 502, 503].includes(errorStatus)) {
+          return Math.pow(2, retryCount - 1) * 1000;
+        } else if (errorStatus === 0) {
+          return 2000;
+        }
+        return 0;
+      };
+      let retryCount = 0;
+      let lastError = null;
+      while (true) {
+        try {
+          const result = await this.makeApiRequest(key, content, useCase);
+          return result;
+        } catch (error) {
+          lastError = error;
+          const status = error.status;
+          if ([401, 403, 400, 404].includes(status)) {
+            if (status === 401 || status === 403) {
+              error.message = this._("notifications.auth_error_check_key") || "Authentication error. Please check your API key in settings.";
+            }
+            throw error;
+          }
+          const isTimeout = status === 'timeout';
+          const retriesKey = isTimeout ? 'timeout' : status;
+          const maxRetry = maxRetries[retriesKey] || 0;
+          if (retryCount >= maxRetry) {
+            console.error(`Max retries (${maxRetry}) exhausted for error ${status}`);
+            throw lastError;
+          }
+          retryCount++;
+          let delay = getDelay(status, retryCount);
+          if (status === 429 && error.retryAfter) {
+            delay = error.retryAfter * 1000;
+          }
+          const errorType = isTimeout ? 'timeout' : (status === 0 ? 'network' : `${status}`);
+          console.log(`API request failed with ${errorType} error. Retry ${retryCount}/${maxRetry} in ${delay}ms`);
+          if (status === 429) {
+            this.showNotification(`${this._("notifications.rate_limit_retry") || "Rate limit reached, retrying in"} ${delay/1000}s...`, "warning");
+          } else if (status === 0) {
+            this.showNotification(this._("notifications.network_error_retry") || "Network error, retrying...", "warning");
+          }
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    cancelAllRequests() {
+      this.activeRequests.forEach(abortFn => {
+        try {
+          if (typeof abortFn === 'function') abortFn();
+        } catch (e) {
+          console.error('Error cancelling request:', e);
+        }
+      });
+      this.activeRequests = [];
+      this.activeRequestCount = 0;
+    }
+    async processRequestQueue() {
+      if (this.requestQueue.length === 0 || this.activeRequestCount >= 5) {
+        return;
+      }
+      const queueItem = this.requestQueue.shift();
+      if (queueItem) {
+        this.activeRequestCount++;
+        try {
+          const result = await queueItem.execute();
+          queueItem.resolve(result);
+        } catch (error) {
+          queueItem.reject(error);
+        } finally {
+          this.activeRequestCount--;
+          this.processRequestQueue();
+        }
+      }
+    }
+    showNotification(message, type = 'info') {
+      if (typeof GM_notification !== 'undefined') {
+        GM_notification({
+          text: message,
+          timeout: 3000
+        });
+      }
+      console.log(`[${type.toUpperCase()}] ${message}`);
+    }
     async makeApiRequest(key, content, useCase = 'normal') {
       const apiConfig = this.getAPIConfig(key, content, useCase);
       return new Promise((resolve, reject) => {
