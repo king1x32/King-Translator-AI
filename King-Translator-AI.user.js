@@ -2419,6 +2419,7 @@
         ['openai', 'OpenAI'],
         ['mistral', 'Mistral'],
         ['deepseek', 'Deepseek'],
+        ['openrouter', 'OpenRouter'],
         ['ollama', 'Ollama']
       ];
       return `
