@@ -358,11 +358,19 @@
         openrouter: {
           baseUrl: "https://openrouter.ai/api/v1/chat/completions",
           models: {
+
             fast: [
+              "x-ai/grok-4-fast",
+              "google/gemini-2.5-flash-lite",
+              "google/gemini-2.0-flash",
               "google/gemini-flash-1.5",
               "meta-llama/llama-3.1-8b-instruct",
               "anthropic/claude-3-haiku"
             ],
+
+
+
+
             balance: [
               "anthropic/claude-3.5-sonnet",
               "openai/gpt-4o",
