@@ -2048,7 +2048,7 @@
     },
     openrouterOptions: {
       modelType: "fast", // 'fast', 'balance', 'pro', 'custom'
-      fastModel: "google/gemini-flash-1.5",
+      fastModel: "x-ai/grok-4-fast",
       balanceModel: "anthropic/claude-3.5-sonnet",
       proModel: "anthropic/claude-3.5-sonnet-20241022",
       customModel: ""
