@@ -4545,7 +4545,7 @@ ${this.createProviderRadios(settings)}
       }
       try {
         if (this.currentProvider === "ollama") {
-          return await this.makeApiRequest(null, prompt, useCase);
+          return await this.makeApiRequestWithRetry(null, prompt, useCase);
         }
         const settings = this.getSettings();
         let keysToTry = [];
@@ -4561,7 +4561,7 @@ ${this.createProviderRadios(settings)}
         for (let i = 0; i < keysToTry.length; i++) {
           const currentKey = keysToTry[i];
           try {
-            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequest(currentKey, prompt, useCase));
+            const result = await this.keyManager.useKey(currentKey, () => this.makeApiRequestWithRetry(currentKey, prompt, useCase));
             if (result) {
               this.keyManager.updateKeyStats(currentKey, true);
               return result;
