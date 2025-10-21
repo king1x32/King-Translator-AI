@@ -6963,6 +6963,7 @@ ${text}
       this.cleanupVideo();
       if (this.videoTrackingInterval) clearInterval(this.videoTrackingInterval);
       if (this.captionObserver) this.captionObserver.disconnect();
+      if (this._videoResizeObserver) this._videoResizeObserver.disconnect();
       if (this.controlsContainer) this.controlsContainer.remove();
       if (this.subtitleContainer) this.subtitleContainer.remove();
       this.videoWatcherObserver = null;
