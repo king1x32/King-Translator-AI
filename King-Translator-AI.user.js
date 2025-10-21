@@ -2549,7 +2549,7 @@ ${this.createProviderRadios(settings)}
 </div>
 <div style="margin-bottom: 15px;">
   <h3>API KEYS</h3>
-  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek']
+  ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter']
           .map(p => this.createApiKeySection(p, settings)).join('')}
 </div>
 `;
@@ -2971,7 +2971,7 @@ ${this.createProviderRadios(settings)}
         </div>
         <h3>API KEYS</h3>
         <div class="api-keys-settings">
-          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].map(p => this.createApiKeySection(p, this.settings)).join('')}
+          ${['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].map(p => this.createApiKeySection(p, this.settings)).join('')}
         </div>
       `;
       container.querySelector('#section-input .section-content-wrapper').innerHTML = `
@@ -3531,7 +3531,7 @@ ${this.createProviderRadios(settings)}
           });
         }
       });
-      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek'].forEach(provider => {
+      ['gemini', 'perplexity', 'claude', 'openai', 'mistral', 'deepseek', 'openrouter'].forEach(provider => {
         const addButton = container.querySelector(`#add-${provider}-key`);
         if (!addButton) return;
         const keyContainer = container.querySelector(`#${provider}Keys .api-keys-container`);
